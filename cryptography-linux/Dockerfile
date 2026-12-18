@@ -1,11 +1,33 @@
 ARG NODE24_ARCH_RELEASE
 ARG PYCA_RELEASE
-FROM ghcr.io/pyca/static-nodejs-${NODE24_ARCH_RELEASE} AS staticnodejs24
+ARG NODE24_SOURCE=static
+ARG NODE24_RISCV64_VERSION=v24.14.1
+ARG NODE24_RISCV64_SHA256=b2527028055179c1e53db03803686f759b040409684273b72201fee0e6edd130
+
+FROM ghcr.io/pyca/static-nodejs-${NODE24_ARCH_RELEASE} AS staticnodejs24-static
+
+FROM quay.io/pypa/${PYCA_RELEASE} AS staticnodejs24-riscv64
+ARG NODE24_RISCV64_VERSION
+ARG NODE24_RISCV64_SHA256
+RUN mkdir -p /out/bin && \
+    curl -sSfL -o /tmp/node.tar.xz \
+      "https://unofficial-builds.nodejs.org/download/release/${NODE24_RISCV64_VERSION}/node-${NODE24_RISCV64_VERSION}-linux-riscv64.tar.xz" && \
+    echo "${NODE24_RISCV64_SHA256}  /tmp/node.tar.xz" | sha256sum -c - && \
+    tar -xJf /tmp/node.tar.xz -C /tmp \
+      "node-${NODE24_RISCV64_VERSION}-linux-riscv64/bin/node" \
+      "node-${NODE24_RISCV64_VERSION}-linux-riscv64/LICENSE" && \
+    cp "/tmp/node-${NODE24_RISCV64_VERSION}-linux-riscv64/bin/node" /out/bin/node && \
+    cp "/tmp/node-${NODE24_RISCV64_VERSION}-linux-riscv64/LICENSE" /out/LICENSE && \
+    /out/bin/node --version && \
+    rm -rf /tmp/node.tar.xz "/tmp/node-${NODE24_RISCV64_VERSION}-linux-riscv64"
+
+FROM staticnodejs24-${NODE24_SOURCE} AS staticnodejs24
+
 FROM quay.io/pypa/${PYCA_RELEASE}
 LABEL org.opencontainers.image.authors="Python Cryptographic Authority"
 WORKDIR /root
 RUN \
-  if [ $(uname -m) = "x86_64" ] || [ $(uname -m) = "ppc64le" ]; \
+  if [ $(uname -m) = "x86_64" ] || [ $(uname -m) = "ppc64le" ] || [ $(uname -m) = "riscv64" ]; \
   then \
     if stat /etc/redhat-release 1>&2 2>/dev/null; then \
       yum -y install binutils perl perl-IPC-Cmd perl-Time-Piece && \
